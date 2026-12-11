@@ -8,6 +8,9 @@ workflows:
     scripts:
       - name: Generate Android project files
         script: flutter create . --org com.ilyamaz --project-name masbahat_alnoor
+      - name: Add Android Permissions
+        script: |
+          sed -i '' 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO"\/><uses-permission android:name="android.permission.VIBRATE"\/><uses-permission android:name="android.permission.INTERNET"\/><application/' android/app/src/main/AndroidManifest.xml
       - name: Get Flutter packages
         script: flutter pub get
       - name: Build Android APK
