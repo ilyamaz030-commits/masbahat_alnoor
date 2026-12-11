@@ -1,8 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import 'package:vibration/vibration.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,8 +65,8 @@ const List<TasbihMaterial> kTasbihMaterials = [
     beadHighlight: Color(0xFFD68D58),
     beadBase: Color(0xFF8C4A22),
     beadShadow: Color(0xFF3E1D0A),
-    bgTop: Color(0xFF1A1310),
-    bgBottom: Color(0xFF090B10),
+    bgTop: Color(0xFF1C1410),
+    bgBottom: Color(0xFF080A0F),
     hasWoodGrain: true,
   ),
   TasbihMaterial(
@@ -69,8 +75,8 @@ const List<TasbihMaterial> kTasbihMaterials = [
     beadHighlight: Color(0xFFFFE28A),
     beadBase: Color(0xFFD49B27),
     beadShadow: Color(0xFF704804),
-    bgTop: Color(0xFF19150B),
-    bgBottom: Color(0xFF090B10),
+    bgTop: Color(0xFF1B160B),
+    bgBottom: Color(0xFF080A0F),
   ),
   TasbihMaterial(
     id: 'pearl',
@@ -78,8 +84,8 @@ const List<TasbihMaterial> kTasbihMaterials = [
     beadHighlight: Color(0xFFFFFFFF),
     beadBase: Color(0xFFE2DDD5),
     beadShadow: Color(0xFF9E988E),
-    bgTop: Color(0xFF131824),
-    bgBottom: Color(0xFF090B10),
+    bgTop: Color(0xFF141A28),
+    bgBottom: Color(0xFF080A0F),
   ),
   TasbihMaterial(
     id: 'agate',
@@ -87,8 +93,8 @@ const List<TasbihMaterial> kTasbihMaterials = [
     beadHighlight: Color(0xFF5CE09B),
     beadBase: Color(0xFF147D50),
     beadShadow: Color(0xFF073B24),
-    bgTop: Color(0xFF0C1A15),
-    bgBottom: Color(0xFF080B0F),
+    bgTop: Color(0xFF0C1C16),
+    bgBottom: Color(0xFF070A0E),
   ),
 ];
 
@@ -166,11 +172,265 @@ class MasbahatAlNoorApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const MainShell(),
+      home: const SplashScreen(),
     );
   }
 }
 
+// ============================================================================
+// شاشة الترحيب (Splash Screen) - 3 ثوانٍ
+// ============================================================================
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _fadeAnim;
+  late Animation<double> _scaleAnim;
+  Timer? _navTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeIn,
+    );
+    _scaleAnim = Tween<double>(begin: 0.85, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+    );
+    _controller.forward();
+
+    _navTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 500),
+          pageBuilder: (_, __, ___) => const MainShell(),
+          transitionsBuilder: (_, animation, __, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _navTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bgDark,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.center,
+                radius: 1.1,
+                colors: [
+                  Color(0xFF1A2233),
+                  Color(0xFF0A0D14),
+                ],
+              ),
+            ),
+          ),
+          CustomPaint(
+            painter: IslamicPatternPainter(
+              color: AppColors.gold.withValues(alpha: 0.08),
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.center,
+                radius: 0.85,
+                colors: [
+                  Colors.transparent,
+                  AppColors.bgDark.withValues(alpha: 0.85),
+                ],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: ScaleTransition(
+                scale: _scaleAnim,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 136,
+                      height: 136,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            AppColors.gold.withValues(alpha: 0.25),
+                            AppColors.surfaceCard.withValues(alpha: 0.9),
+                          ],
+                        ),
+                        border: Border.all(color: AppColors.gold, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.gold.withValues(alpha: 0.28),
+                            blurRadius: 28,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: CustomPaint(
+                        painter: _SplashLogoPainter(),
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    const Text(
+                      'مسبحة النور',
+                      style: TextStyle(
+                        color: AppColors.goldLight,
+                        fontSize: 34,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Text(
+                        '﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SplashLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.31;
+    const count = 18;
+
+    final ringPaint = Paint()
+      ..color = AppColors.gold.withValues(alpha: 0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    canvas.drawCircle(center, radius, ringPaint);
+
+    for (int i = 0; i < count; i++) {
+      final angle = (i * 2 * math.pi / count) - (math.pi / 2);
+      final pos = Offset(
+        center.dx + radius * math.cos(angle),
+        center.dy + radius * math.sin(angle),
+      );
+      final beadRadius = i == 0 ? 6.2 : 4.5;
+      final paint = Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.3, -0.3),
+          colors: [AppColors.goldLight, AppColors.gold, AppColors.goldDark],
+        ).createShader(Rect.fromCircle(center: pos, radius: beadRadius));
+      canvas.drawCircle(pos, beadRadius, paint);
+    }
+
+    final tasselPaint = Paint()..color = AppColors.gold;
+    final path = Path()
+      ..moveTo(center.dx - 2.5, center.dy + radius + 4)
+      ..lineTo(center.dx + 2.5, center.dy + radius + 4)
+      ..lineTo(center.dx + 5, center.dy + radius + 16)
+      ..lineTo(center.dx, center.dy + radius + 20)
+      ..lineTo(center.dx - 5, center.dy + radius + 16)
+      ..close();
+    canvas.drawPath(path, tasselPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ============================================================================
+// مولد صوت النقرة المدمج بصيغة WAV (يعمل بدون إنترنت أو ملفات خارجية)
+// ============================================================================
+Uint8List generateClickWavBytes() {
+  const int sampleRate = 22050;
+  const double durationSec = 0.04;
+  final int numSamples = (sampleRate * durationSec).toInt();
+  final int dataSize = numSamples * 2;
+  final ByteData buffer = ByteData(44 + dataSize);
+
+  void writeAscii(int offset, String text) {
+    for (int i = 0; i < text.length; i++) {
+      buffer.setUint8(offset + i, text.codeUnitAt(i));
+    }
+  }
+
+  writeAscii(0, 'RIFF');
+  buffer.setUint32(4, 36 + dataSize, Endian.little);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  buffer.setUint32(16, 16, Endian.little);
+  buffer.setUint16(20, 1, Endian.little); // PCM
+  buffer.setUint16(22, 1, Endian.little); // Mono
+  buffer.setUint32(24, sampleRate, Endian.little);
+  buffer.setUint32(28, sampleRate * 2, Endian.little);
+  buffer.setUint16(32, 2, Endian.little);
+  buffer.setUint16(34, 16, Endian.little);
+  writeAscii(36, 'data');
+  buffer.setUint32(40, dataSize, Endian.little);
+
+  for (int i = 0; i < numSamples; i++) {
+    final double t = i / sampleRate;
+    final double envelope = math.exp(-t * 135.0);
+    final double wave =
+        (0.65 * math.sin(2 * math.pi * 880 * t) +
+            0.35 * math.sin(2 * math.pi * 1760 * t)) *
+        envelope;
+    final int sample = (wave * 24000).round().clamp(-32768, 32767);
+    buffer.setInt16(44 + (i * 2), sample, Endian.little);
+  }
+
+  return buffer.buffer.asUint8List();
+}
+
+// ============================================================================
+// الهيكل الرئيسي للتطبيق (MainShell)
+// ============================================================================
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -203,10 +463,14 @@ class _MainShellState extends State<MainShell> {
   int _selectedMaterialIndex = 0;
   String _lastActiveDate = '';
 
-  // Settings state
+  // Settings state (مفعلة افتراضياً)
   bool _vibrationEnabled = true;
   bool _soundEnabled = true;
   int _cycleTarget = 33;
+
+  // Audio player
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  late final Uint8List _clickWavBytes;
 
   // Adhkar state
   late Map<String, List<DhikrItem>> _adhkarCategories;
@@ -214,8 +478,16 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _clickWavBytes = generateClickWavBytes();
+    _audioPlayer.setPlayerMode(PlayerMode.lowLatency);
     _initAdhkarData();
     _loadPreferences();
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
   }
 
   void _initAdhkarData() {
@@ -245,7 +517,7 @@ class _MainShellState extends State<MainShell> {
         DhikrItem(
           id: 'm4',
           text:
-              'حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.',
+              'حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَلِيمِ.',
           virtue: 'من قالها سبع مرات كفاه الله ما أهمه من أمر الدنيا والآخرة.',
           targetCount: 7,
         ),
@@ -295,7 +567,8 @@ class _MainShellState extends State<MainShell> {
       'أذكار بعد الصلاة': [
         DhikrItem(
           id: 'p1',
-          text: 'أَسْتَغْفِرُ اللَّهَ (ثلاثاً) اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.',
+          text:
+              'أَسْتَغْفِرُ اللَّهَ (ثلاثاً) اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.',
           virtue: 'سنة ثابتة عن النبي ﷺ فور التسليم من الصلاة المكتوبة.',
           targetCount: 1,
         ),
@@ -330,13 +603,13 @@ class _MainShellState extends State<MainShell> {
           id: 'q1',
           text:
               'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ.',
-          virtue: 'من أكثر الأدعية التي كان يدعو بها النبي ﷺ لشمولها خيري الدنيا والآخرة.',
+          virtue:
+              'من أكثر الأدعية التي كان يدعو بها النبي ﷺ لشمولها خيري الدنيا والآخرة.',
           targetCount: 3,
         ),
         DhikrItem(
           id: 'q2',
-          text:
-              'رَبِّ اشْرَحْ لِي صَدْرِي * وَيَسِّرْ لِي أَمْرِي.',
+          text: 'رَبِّ اشْرَحْ لِي صَدْرِي * وَيَسِّرْ لِي أَمْرِي.',
           virtue: 'دعاء نبي الله موسى عليه السلام لطلب الطمأنينة وتيسير الأمور.',
           targetCount: 3,
         ),
@@ -344,7 +617,8 @@ class _MainShellState extends State<MainShell> {
           id: 'q3',
           text:
               'لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ.',
-          virtue: 'دعوة ذي النون؛ ما دعا بها مسلم في شيء قط إلا استجاب الله له.',
+          virtue:
+              'دعوة ذي النون؛ ما دعا بها مسلم في شيء قط إلا استجاب الله له.',
           targetCount: 7,
         ),
         DhikrItem(
@@ -356,8 +630,7 @@ class _MainShellState extends State<MainShell> {
         ),
         DhikrItem(
           id: 'q5',
-          text:
-              'رَبِّ زِدْنِي عِلْمًا.',
+          text: 'رَبِّ زِدْنِي عِلْمًا.',
           virtue: 'دعاء قرآني مبارك لطلب العلم النافع والفهم.',
           targetCount: 3,
         ),
@@ -399,9 +672,8 @@ class _MainShellState extends State<MainShell> {
       if (savedPhrases != null && savedPhrases.isNotEmpty) {
         _tasbihPhrases = savedPhrases;
       }
-      _selectedPhraseIndex =
-          (prefs.getInt('selected_phrase_index') ?? 0)
-              .clamp(0, _tasbihPhrases.length - 1);
+      _selectedPhraseIndex = (prefs.getInt('selected_phrase_index') ?? 0)
+          .clamp(0, _tasbihPhrases.length - 1);
       _currentCount = prefs.getInt('current_count') ?? 0;
       _currentCycle = prefs.getInt('current_cycle') ?? 1;
       _todayCount =
@@ -409,9 +681,8 @@ class _MainShellState extends State<MainShell> {
       _totalCount = prefs.getInt('total_count') ?? 0;
       _completedCycles = prefs.getInt('completed_cycles') ?? 0;
       _dailyGoal = prefs.getInt('daily_goal') ?? 1000;
-      _selectedMaterialIndex =
-          (prefs.getInt('selected_material_index') ?? 0)
-              .clamp(0, kTasbihMaterials.length - 1);
+      _selectedMaterialIndex = (prefs.getInt('selected_material_index') ?? 0)
+          .clamp(0, kTasbihMaterials.length - 1);
       _vibrationEnabled = prefs.getBool('vibration_enabled') ?? true;
       _soundEnabled = prefs.getBool('sound_enabled') ?? true;
       _cycleTarget = prefs.getInt('cycle_target') ?? 33;
@@ -449,6 +720,29 @@ class _MainShellState extends State<MainShell> {
     await prefs.setString('adhkar_progress', jsonEncode(adhkarMap));
   }
 
+  Future<void> _playFeedback({bool cycleCompleted = false}) async {
+    if (_vibrationEnabled) {
+      try {
+        final hasVibrator = await Vibration.hasVibrator();
+        if (hasVibrator) {
+          await Vibration.vibrate(duration: cycleCompleted ? 90 : 40);
+        } else {
+          HapticFeedback.lightImpact();
+        }
+      } catch (_) {
+        HapticFeedback.lightImpact();
+      }
+    }
+    if (_soundEnabled) {
+      try {
+        await _audioPlayer.stop();
+        await _audioPlayer.play(BytesSource(_clickWavBytes), volume: 0.9);
+      } catch (_) {
+        SystemSound.play(SystemSoundType.click);
+      }
+    }
+  }
+
   void _incrementTasbih() {
     final today = _todayString();
     if (_lastActiveDate != today) {
@@ -470,17 +764,7 @@ class _MainShellState extends State<MainShell> {
       }
     });
 
-    if (_vibrationEnabled) {
-      if (cycleFinished) {
-        HapticFeedback.mediumImpact();
-      } else {
-        HapticFeedback.lightImpact();
-      }
-    }
-    if (_soundEnabled) {
-      SystemSound.play(SystemSoundType.click);
-    }
-
+    _playFeedback(cycleCompleted: cycleFinished);
     _savePreferences();
   }
 
@@ -532,16 +816,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       item.remainingCount -= 1;
     });
-    if (_vibrationEnabled) {
-      if (item.remainingCount == 0) {
-        HapticFeedback.mediumImpact();
-      } else {
-        HapticFeedback.lightImpact();
-      }
-    }
-    if (_soundEnabled) {
-      SystemSound.play(SystemSoundType.click);
-    }
+    _playFeedback(cycleCompleted: item.remainingCount == 0);
     _savePreferences();
   }
 
@@ -689,7 +964,66 @@ class _MainShellState extends State<MainShell> {
 }
 
 // ============================================================================
-// الصفحة الأولى: المسبحة
+// رسام الزخارف الهندسية الإسلامية للخلفية
+// ============================================================================
+class IslamicPatternPainter extends CustomPainter {
+  final Color color;
+
+  IslamicPatternPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    const double cellSize = 72.0;
+    final int cols = (size.width / cellSize).ceil() + 1;
+    final int rows = (size.height / cellSize).ceil() + 1;
+
+    for (int r = 0; r < rows; r++) {
+      for (int c = 0; c < cols; c++) {
+        final cx = c * cellSize;
+        final cy = r * cellSize;
+        final center = Offset(cx, cy);
+        const radius = cellSize * 0.34;
+
+        // 8-pointed Islamic star (Khatam)
+        _drawRotatedSquare(canvas, center, radius, 0, paint);
+        _drawRotatedSquare(canvas, center, radius, math.pi / 4, paint);
+        canvas.drawCircle(center, radius * 0.42, paint);
+      }
+    }
+  }
+
+  void _drawRotatedSquare(
+      Canvas canvas, Offset center, double radius, double angle, Paint paint) {
+    final path = Path();
+    for (int i = 0; i < 4; i++) {
+      final a = angle + (i * math.pi / 2);
+      final pt = Offset(
+        center.dx + radius * math.cos(a),
+        center.dy + radius * math.sin(a),
+      );
+      if (i == 0) {
+        path.moveTo(pt.dx, pt.dy);
+      } else {
+        path.lineTo(pt.dx, pt.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant IslamicPatternPainter oldDelegate) {
+    return oldDelegate.color != color;
+  }
+}
+
+// ============================================================================
+// الصفحة الأولى: المسبحة (مع الخلفية الإسلامية + حركة الخرز + الميكروفون)
 // ============================================================================
 class TasbihPage extends StatefulWidget {
   final List<String> phrases;
@@ -740,23 +1074,31 @@ class _TasbihPageState extends State<TasbihPage>
   double _targetAngle = 0.0;
   double _dragAccumulated = 0.0;
 
+  // Speech-to-Text state
+  final SpeechToText _speech = SpeechToText();
+  bool _speechAvailable = false;
+  bool _isListening = false;
+  String _lastHeardText = '';
+  int _sessionMatchedCount = 0;
+
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 240),
     );
   }
 
   @override
   void dispose() {
     _animController.dispose();
+    _speech.stop();
     super.dispose();
   }
 
   void _triggerTasbih() {
-    final step = (2 * math.pi) / 33;
+    const double step = (2 * math.pi) / 33;
     _baseAngle = _currentAngle();
     _targetAngle = _baseAngle + step;
     _animController.forward(from: 0.0);
@@ -766,6 +1108,137 @@ class _TasbihPageState extends State<TasbihPage>
   double _currentAngle() {
     final t = Curves.easeOutCubic.transform(_animController.value);
     return _baseAngle + (_targetAngle - _baseAngle) * t;
+  }
+
+  String _normalizeArabic(String input) {
+    return input
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+        .replaceAll(RegExp(r'[أإآ]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  List<String> _recognizedKeywords() {
+    final selected = _normalizeArabic(
+        widget.phrases[widget.selectedPhraseIndex]);
+    return <String>{
+      selected,
+      'سبحان الله',
+      'الحمد لله',
+      'الله اكبر',
+      'استغفر الله',
+      'لا اله الا الله',
+      'اللهم صل',
+      'صلي الله',
+    }.where((e) => e.isNotEmpty).toList();
+  }
+
+  int _countPhraseMatches(String normalizedTranscript) {
+    int totalMatches = 0;
+    for (final keyword in _recognizedKeywords()) {
+      final matches = RegExp(RegExp.escape(keyword))
+          .allMatches(normalizedTranscript)
+          .length;
+      if (matches > 0) {
+        totalMatches += matches;
+      }
+    }
+    return totalMatches;
+  }
+
+  Future<void> _toggleListening() async {
+    if (_isListening) {
+      await _speech.stop();
+      setState(() {
+        _isListening = false;
+      });
+      return;
+    }
+
+    if (!_speechAvailable) {
+      _speechAvailable = await _speech.initialize(
+        onStatus: (status) {
+          if (!mounted) return;
+          if (status == 'done' || status == 'notListening') {
+            setState(() {
+              _isListening = false;
+            });
+          }
+        },
+        onError: (error) {
+          if (!mounted) return;
+          setState(() {
+            _isListening = false;
+          });
+        },
+      );
+    }
+
+    if (!_speechAvailable) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'تعذر تشغيل الميكروفون. تأكد من منح إذن التسجيل الصوتي للتطبيق.'),
+          backgroundColor: AppColors.surfaceCard,
+        ),
+      );
+      return;
+    }
+
+    String? arabicLocaleId;
+    try {
+      final locales = await _speech.locales();
+      for (final loc in locales) {
+        if (loc.localeId.toLowerCase().startsWith('ar')) {
+          arabicLocaleId = loc.localeId;
+          break;
+        }
+      }
+    } catch (_) {}
+
+    _sessionMatchedCount = 0;
+    setState(() {
+      _isListening = true;
+      _lastHeardText = 'استمع الآن... انطق الذكر';
+    });
+
+    await _speech.listen(
+      onResult: _onSpeechResult,
+      localeId: arabicLocaleId ?? 'ar-SA',
+      listenOptions: SpeechListenOptions(
+        listenMode: ListenMode.dictation,
+        partialResults: true,
+        cancelOnError: false,
+      ),
+    );
+  }
+
+  void _onSpeechResult(SpeechRecognitionResult result) {
+    if (!mounted) return;
+    final words = result.recognizedWords.trim();
+    if (words.isEmpty) return;
+
+    final normalized = _normalizeArabic(words);
+    final matchesNow = _countPhraseMatches(normalized);
+
+    if (matchesNow > _sessionMatchedCount) {
+      final delta = matchesNow - _sessionMatchedCount;
+      _sessionMatchedCount = matchesNow;
+      for (int i = 0; i < delta; i++) {
+        _triggerTasbih();
+      }
+    }
+
+    setState(() {
+      _lastHeardText = words;
+    });
+
+    if (result.finalResult) {
+      _sessionMatchedCount = 0;
+    }
   }
 
   Future<void> _showAddPhraseDialog() async {
@@ -807,7 +1280,7 @@ class _TasbihPageState extends State<TasbihPage>
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text(
-              'إلغاء',
+              'إلاء',
               style: TextStyle(color: AppColors.textSecondary),
             ),
           ),
@@ -936,438 +1409,548 @@ class _TasbihPageState extends State<TasbihPage>
         (widget.todayCount / widget.dailyGoal).clamp(0.0, 1.0);
     final selectedPhrase = widget.phrases[widget.selectedPhraseIndex];
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 350),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            widget.material.bgTop,
-            widget.material.bgBottom,
-          ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1. تدرج لوني متغير حسب خامة المسبحة
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 350),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                widget.material.bgTop,
+                widget.material.bgBottom,
+              ],
+            ),
+          ),
         ),
-      ),
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final ringSize = math
-                .min(constraints.maxWidth * 0.72, constraints.maxHeight * 0.43)
-                .clamp(190.0, 310.0);
+        // 2. زخارف هندسية إسلامية فنية
+        CustomPaint(
+          painter: IslamicPatternPainter(
+            color: AppColors.gold.withValues(alpha: 0.075),
+          ),
+        ),
+        // 3. طبقة تعتيم داكنة لضمان وضوح الأرقام والخرزات
+        Container(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment.center,
+              radius: 0.95,
+              colors: [
+                Colors.black.withValues(alpha: 0.18),
+                Colors.black.withValues(alpha: 0.62),
+              ],
+            ),
+          ),
+        ),
+        SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final ringSize = math
+                  .min(constraints.maxWidth * 0.72, constraints.maxHeight * 0.42)
+                  .clamp(190.0, 305.0);
 
-            return SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Header + Phrase Selector + Daily Goal
-                      Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceCard
-                                      .withValues(alpha: 0.85),
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(
-                                    color:
-                                        AppColors.gold.withValues(alpha: 0.4),
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Header + Mic Button + Goal + Phrases
+                        Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceCard
+                                        .withValues(alpha: 0.88),
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(
+                                      color:
+                                          AppColors.gold.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.auto_awesome,
+                                          color: AppColors.gold, size: 18),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'مسبحة النور',
+                                        style: TextStyle(
+                                          color: AppColors.goldLight,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                child: const Row(
+                                Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.auto_awesome,
-                                        color: AppColors.gold, size: 18),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'مسبحة النور',
-                                      style: TextStyle(
-                                        color: AppColors.goldLight,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
+                                    // زر الميكروفون للتسبيح الصوتي
+                                    InkWell(
+                                      onTap: _toggleListening,
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: _isListening
+                                              ? AppColors.gold
+                                              : AppColors.surfaceCard
+                                                  .withValues(alpha: 0.88),
+                                          border: Border.all(
+                                            color: _isListening
+                                                ? AppColors.goldLight
+                                                : AppColors.gold
+                                                    .withValues(alpha: 0.4),
+                                          ),
+                                          boxShadow: _isListening
+                                              ? [
+                                                  BoxShadow(
+                                                    color: AppColors.gold
+                                                        .withValues(alpha: 0.45),
+                                                    blurRadius: 12,
+                                                  )
+                                                ]
+                                              : null,
+                                        ),
+                                        child: Icon(
+                                          _isListening
+                                              ? Icons.mic_rounded
+                                              : Icons.mic_none_rounded,
+                                          color: _isListening
+                                              ? AppColors.bgDark
+                                              : AppColors.gold,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      onTap: _showGoalDialog,
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 11, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.surfaceCard
+                                              .withValues(alpha: 0.88),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: AppColors.gold
+                                                .withValues(alpha: 0.3),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.flag_rounded,
+                                                color: AppColors.gold,
+                                                size: 15),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              '${widget.todayCount} / ${widget.dailyGoal}',
+                                              style: const TextStyle(
+                                                color: AppColors.textPrimary,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Icon(Icons.edit,
+                                                color: AppColors.gold,
+                                                size: 13),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            if (_isListening) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.gold.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: AppColors.gold.withValues(alpha: 0.5),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.graphic_eq_rounded,
+                                        color: AppColors.goldLight, size: 16),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        _lastHeardText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AppColors.goldLight,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              InkWell(
-                                onTap: _showGoalDialog,
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surfaceCard
-                                        .withValues(alpha: 0.85),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color:
-                                          AppColors.gold.withValues(alpha: 0.3),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.flag_rounded,
-                                          color: AppColors.gold, size: 16),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'الهدف: ${widget.todayCount} / ${widget.dailyGoal}',
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
+                            ],
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: goalProgress,
+                                minHeight: 6,
+                                backgroundColor: AppColors.surfaceCard
+                                    .withValues(alpha: 0.9),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                    AppColors.gold),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 42,
+                              child: Row(
+                                children: [
+                                  InkWell(
+                                    onTap: _showAddPhraseDialog,
+                                    borderRadius: BorderRadius.circular(21),
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.gold
+                                            .withValues(alpha: 0.15),
+                                        border: Border.all(
+                                          color: AppColors.gold,
+                                          width: 1.3,
                                         ),
                                       ),
-                                      const SizedBox(width: 4),
-                                      const Icon(Icons.edit,
-                                          color: AppColors.gold, size: 13),
+                                      child: const Icon(Icons.add,
+                                          color: AppColors.gold, size: 22),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: widget.phrases.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (context, index) {
+                                        final isSelected = index ==
+                                            widget.selectedPhraseIndex;
+                                        return GestureDetector(
+                                          onTap: () =>
+                                              widget.onSelectPhrase(index),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                                milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 16, vertical: 8),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? AppColors.gold
+                                                  : AppColors.surfaceCard
+                                                      .withValues(alpha: 0.88),
+                                              borderRadius:
+                                                  BorderRadius.circular(22),
+                                              border: Border.all(
+                                                color: isSelected
+                                                    ? AppColors.goldLight
+                                                    : AppColors.gold
+                                                        .withValues(alpha: 0.25),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              widget.phrases[index],
+                                              style: TextStyle(
+                                                color: isSelected
+                                                    ? AppColors.bgDark
+                                                    : AppColors.textPrimary,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Center Dhikr & Rotating Beads
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            children: [
+                              Text(
+                                selectedPhrase,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.goldLight,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _triggerTasbih,
+                                onVerticalDragUpdate: (details) {
+                                  _dragAccumulated += details.delta.dy;
+                                  if (_dragAccumulated.abs() > 24) {
+                                    _dragAccumulated = 0;
+                                    _triggerTasbih();
+                                  }
+                                },
+                                onVerticalDragEnd: (_) =>
+                                    _dragAccumulated = 0,
+                                child: SizedBox(
+                                  width: ringSize,
+                                  height: ringSize,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      AnimatedBuilder(
+                                        animation: _animController,
+                                        builder: (context, _) {
+                                          return CustomPaint(
+                                            size: Size(ringSize, ringSize),
+                                            painter: TasbihBeadsPainter(
+                                              rotationAngle: _currentAngle(),
+                                              material: widget.material,
+                                              pulseProgress:
+                                                  1.0 - _animController.value,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${widget.currentCount}',
+                                            style: TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: ringSize * 0.22,
+                                              fontWeight: FontWeight.bold,
+                                              height: 1.0,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.gold
+                                                  .withValues(alpha: 0.18),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: AppColors.gold
+                                                    .withValues(alpha: 0.4),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'الدورة ${widget.currentCycle}  •  من ${widget.cycleTarget}',
+                                              style: const TextStyle(
+                                                color: AppColors.goldLight,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            'الإجمالي التراكمي: ${widget.totalCount}',
+                                            style: const TextStyle(
+                                              color: AppColors.textSecondary,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceCard
+                                      .withValues(alpha: 0.78),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: const Text(
+                                  'انقر أو اسحب الخرز للأسفل للتسبيح',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          // Daily goal progress bar
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: goalProgress,
-                              minHeight: 6,
-                              backgroundColor:
-                                  AppColors.surfaceCard.withValues(alpha: 0.9),
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                  AppColors.gold),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          // Horizontal scrollable phrases + add button
-                          SizedBox(
-                            height: 42,
-                            child: Row(
-                              children: [
-                                InkWell(
-                                  onTap: _showAddPhraseDialog,
-                                  borderRadius: BorderRadius.circular(21),
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color:
-                                          AppColors.gold.withValues(alpha: 0.14),
-                                      border: Border.all(
-                                        color: AppColors.gold,
-                                        width: 1.3,
-                                      ),
-                                    ),
-                                    child: const Icon(Icons.add,
-                                        color: AppColors.gold, size: 22),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: widget.phrases.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(width: 8),
-                                    itemBuilder: (context, index) {
-                                      final isSelected =
-                                          index == widget.selectedPhraseIndex;
-                                      return GestureDetector(
-                                        onTap: () =>
-                                            widget.onSelectPhrase(index),
-                                        child: AnimatedContainer(
-                                          duration:
-                                              const Duration(milliseconds: 200),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 16, vertical: 8),
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: isSelected
-                                                ? AppColors.gold
-                                                : AppColors.surfaceCard
-                                                    .withValues(alpha: 0.85),
-                                            borderRadius:
-                                                BorderRadius.circular(22),
-                                            border: Border.all(
-                                              color: isSelected
-                                                  ? AppColors.goldLight
-                                                  : AppColors.gold
-                                                      .withValues(alpha: 0.25),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            widget.phrases[index],
-                                            style: TextStyle(
-                                              color: isSelected
-                                                  ? AppColors.bgDark
-                                                  : AppColors.textPrimary,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Active dhikr title + Interactive circular beads
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Column(
-                          children: [
-                            Text(
-                              selectedPhrase,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.goldLight,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _triggerTasbih,
-                              onVerticalDragUpdate: (details) {
-                                _dragAccumulated += details.delta.dy;
-                                if (_dragAccumulated.abs() > 26) {
-                                  _dragAccumulated = 0;
-                                  _triggerTasbih();
-                                }
-                              },
-                              onVerticalDragEnd: (_) => _dragAccumulated = 0,
-                              child: SizedBox(
-                                width: ringSize,
-                                height: ringSize,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    AnimatedBuilder(
-                                      animation: _animController,
-                                      builder: (context, _) {
-                                        return CustomPaint(
-                                          size: Size(ringSize, ringSize),
-                                          painter: TasbihBeadsPainter(
-                                            rotationAngle: _currentAngle(),
-                                            material: widget.material,
-                                            activeBeadIndex:
-                                                widget.currentCount % 33,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    // Center Counter Readout
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '${widget.currentCount}',
-                                          style: TextStyle(
-                                            color: AppColors.textPrimary,
-                                            fontSize: ringSize * 0.22,
-                                            fontWeight: FontWeight.bold,
-                                            height: 1.0,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.gold
-                                                .withValues(alpha: 0.16),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: AppColors.gold
-                                                  .withValues(alpha: 0.35),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'الدورة ${widget.currentCycle}  •  من ${widget.cycleTarget}',
-                                            style: const TextStyle(
-                                              color: AppColors.goldLight,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          'الإجمالي التراكمي: ${widget.totalCount}',
-                                          style: const TextStyle(
-                                            color: AppColors.textSecondary,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceCard
-                                    .withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Text(
-                                'انقر على المسبحة أو اسحب للتسبيح',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
-                      ),
 
-                      // Bottom Material Selector & Reset Button
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceCard.withValues(alpha: 0.88),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: AppColors.gold.withValues(alpha: 0.22),
+                        // Bottom Material Selector & Reset Button
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color:
+                                AppColors.surfaceCard.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: AppColors.gold.withValues(alpha: 0.24),
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              height: 38,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: kTasbihMaterials.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 8),
-                                itemBuilder: (context, index) {
-                                  final mat = kTasbihMaterials[index];
-                                  final isSelected =
-                                      index == widget.selectedMaterialIndex;
-                                  return GestureDetector(
-                                    onTap: () => widget.onSelectMaterial(index),
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 200),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? AppColors.gold
-                                                .withValues(alpha: 0.16)
-                                            : AppColors.bgDark
-                                                .withValues(alpha: 0.65),
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 38,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: kTasbihMaterials.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 8),
+                                  itemBuilder: (context, index) {
+                                    final mat = kTasbihMaterials[index];
+                                    final isSelected = index ==
+                                        widget.selectedMaterialIndex;
+                                    return GestureDetector(
+                                      onTap: () =>
+                                          widget.onSelectMaterial(index),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 6),
+                                        decoration: BoxDecoration(
                                           color: isSelected
                                               ? AppColors.gold
-                                              : Colors.white
-                                                  .withValues(alpha: 0.12),
-                                          width: isSelected ? 1.5 : 1,
+                                                  .withValues(alpha: 0.18)
+                                              : AppColors.bgDark
+                                                  .withValues(alpha: 0.7),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? AppColors.gold
+                                                : Colors.white
+                                                    .withValues(alpha: 0.12),
+                                            width: isSelected ? 1.5 : 1,
+                                          ),
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 14,
-                                            height: 14,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              gradient: RadialGradient(
-                                                colors: [
-                                                  mat.beadHighlight,
-                                                  mat.beadBase,
-                                                  mat.beadShadow,
-                                                ],
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 14,
+                                              height: 14,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                gradient: RadialGradient(
+                                                  colors: [
+                                                    mat.beadHighlight,
+                                                    mat.beadBase,
+                                                    mat.beadShadow,
+                                                  ],
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            mat.name,
-                                            style: TextStyle(
-                                              color: isSelected
-                                                  ? AppColors.goldLight
-                                                  : AppColors.textPrimary,
-                                              fontSize: 12,
-                                              fontWeight: isSelected
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              mat.name,
+                                              style: TextStyle(
+                                                color: isSelected
+                                                    ? AppColors.goldLight
+                                                    : AppColors.textPrimary,
+                                                fontSize: 12,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: 130,
-                              height: 36,
-                              child: OutlinedButton.icon(
-                                onPressed: _confirmReset,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFFF7A7A),
-                                  side: const BorderSide(
-                                      color: Color(0x88C94A4A)),
-                                  backgroundColor: const Color(0x22C94A4A),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: 130,
+                                height: 36,
+                                child: OutlinedButton.icon(
+                                  onPressed: _confirmReset,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFFFF7A7A),
+                                    side: const BorderSide(
+                                        color: Color(0x88C94A4A)),
+                                    backgroundColor: const Color(0x22C94A4A),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.refresh_rounded,
+                                      size: 16),
+                                  label: const Text(
+                                    'تصفير',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                icon: const Icon(Icons.refresh_rounded,
-                                    size: 16),
-                                label: const Text(
-                                  'تصفير',
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold),
-                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1375,12 +1958,12 @@ class _TasbihPageState extends State<TasbihPage>
 class TasbihBeadsPainter extends CustomPainter {
   final double rotationAngle;
   final TasbihMaterial material;
-  final int activeBeadIndex;
+  final double pulseProgress;
 
   TasbihBeadsPainter({
     required this.rotationAngle,
     required this.material,
-    required this.activeBeadIndex,
+    required this.pulseProgress,
   });
 
   @override
@@ -1388,16 +1971,16 @@ class TasbihBeadsPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final ringRadius = (size.width / 2) - 22;
     const int beadCount = 33;
-    final double beadRadius = (ringRadius * 0.082).clamp(6.5, 11.5);
+    final double baseBeadRadius = (ringRadius * 0.082).clamp(6.5, 11.5);
 
-    // Draw connecting gold thread
+    // Connecting golden thread
     final threadPaint = Paint()
-      ..color = AppColors.gold.withValues(alpha: 0.55)
+      ..color = AppColors.gold.withValues(alpha: 0.6)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
     canvas.drawCircle(center, ringRadius, threadPaint);
 
-    // Draw beads
+    // Draw all 33 beads moving forward along the string
     for (int i = 0; i < beadCount; i++) {
       final angle =
           rotationAngle + (i * 2 * math.pi / beadCount) - (math.pi / 2);
@@ -1405,9 +1988,16 @@ class TasbihBeadsPainter extends CustomPainter {
       final by = center.dy + ringRadius * math.sin(angle);
       final beadCenter = Offset(bx, by);
 
+      // Subtle alternating bead sizing & pulse at the top (12 o'clock)
+      final normalizedSin = math.sin(angle);
+      final isTopBead = normalizedSin < -0.94;
+      final beadRadius = isTopBead
+          ? baseBeadRadius * (1.14 + 0.08 * pulseProgress)
+          : baseBeadRadius;
+
       // Drop shadow
       final shadowPaint = Paint()
-        ..color = Colors.black.withValues(alpha: 0.48)
+        ..color = Colors.black.withValues(alpha: 0.5)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
       canvas.drawCircle(
           beadCenter + const Offset(2, 4), beadRadius, shadowPaint);
@@ -1428,33 +2018,34 @@ class TasbihBeadsPainter extends CustomPainter {
 
       canvas.drawCircle(beadCenter, beadRadius, beadPaint);
 
-      // Subtle wood grain lines for Oud Wood
+      // Rotating wood grain or divider bead accent
       if (material.hasWoodGrain) {
         final grainPaint = Paint()
-          ..color = material.beadShadow.withValues(alpha: 0.35)
+          ..color = material.beadShadow.withValues(alpha: 0.4)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0;
         canvas.drawArc(
-          Rect.fromCircle(center: beadCenter, radius: beadRadius * 0.65),
-          0.2,
-          2.4,
+          Rect.fromCircle(center: beadCenter, radius: beadRadius * 0.62),
+          angle + 0.2,
+          2.2,
           false,
           grainPaint,
         );
       }
 
-      // Golden highlight ring on the Imamah divider bead (index 0)
-      if (i == 0) {
-        final imamPaint = Paint()
+      // Golden spacer beads every 11 beads (and Imamah marker on bead 0)
+      if (i % 11 == 0) {
+        final markerPaint = Paint()
           ..color = AppColors.gold
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0;
-        canvas.drawCircle(beadCenter, beadRadius + 2.2, imamPaint);
+          ..strokeWidth = i == 0 ? 2.2 : 1.3;
+        canvas.drawCircle(beadCenter, beadRadius + 1.8, markerPaint);
       }
     }
 
-    // Draw ornate Imamah tassel at the bottom (6 o'clock)
-    final tasselTop = Offset(center.dx, center.dy + ringRadius + beadRadius);
+    // Fixed ornate Imamah tassel at the bottom (6 o'clock)
+    final tasselTop =
+        Offset(center.dx, center.dy + ringRadius + baseBeadRadius);
     final tasselPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
@@ -1478,7 +2069,7 @@ class TasbihBeadsPainter extends CustomPainter {
   bool shouldRepaint(covariant TasbihBeadsPainter oldDelegate) {
     return oldDelegate.rotationAngle != rotationAngle ||
         oldDelegate.material.id != material.id ||
-        oldDelegate.activeBeadIndex != activeBeadIndex;
+        oldDelegate.pulseProgress != pulseProgress;
   }
 }
 
@@ -1550,9 +2141,7 @@ class AdhkarPage extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
-                  tabs: categoryKeys
-                      .map((title) => Tab(text: title))
-                      .toList(),
+                  tabs: categoryKeys.map((title) => Tab(text: title)).toList(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -2164,7 +2753,7 @@ class SettingsPage extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: const Text(
-                        'تفعيل الاهتزاز الخفيف مع كل تسبيحة',
+                        'تفعيل الاهتزاز الواضح مع كل تسبيحة',
                         style: TextStyle(
                             color: AppColors.textSecondary, fontSize: 12),
                       ),
@@ -2229,18 +2818,18 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
-              _InfoSectionCard(
+              const _InfoSectionCard(
                 icon: Icons.info_outline_rounded,
                 title: 'حول التطبيق',
                 body:
-                    'تطبيق "مسبحة النور" هو رفيقك اليومي لذكر الله تعالى، مصمم بعناية بواجهة عربية هادئة وألوان داكنة مريحة للعين مع لمسات ذهبية، ويضم مسبحة تفاعلية بخامات متعددة، وأذكاراً يومية، وإحصائيات تحفيزية.',
+                    'تطبيق "مسبحة النور" هو رفيقك اليومي لذكر الله تعالى، مصمم بعناية بواجهة عربية هادئة وألوان داكنة مريحة للعين مع لمسات ذهبية، ويضم مسبحة تفاعلية بخامات متعددة، وأذكاراً يومية، والتسبيح الصوتي، وإحصائيات تحفيزية.',
               ),
               const SizedBox(height: 12),
-              _InfoSectionCard(
+              const _InfoSectionCard(
                 icon: Icons.privacy_tip_outlined,
                 title: 'سياسة الخصوصية',
                 body:
-                    'تطبيق مسبحة النور مجاني بالكامل، ويعمل بدون الحاجة إلى اتصال بالإنترنت. يحترم التطبيق خصوصيتك بشكل تام؛ حيث لا يجمع أو يرسل أو يشارك أي بيانات شخصية أو معلومات استخدام مع أي جهة خارجية، وتُحفظ جميع أعداد التسبيح والإعدادات محلياً على ذاكرة هاتفك فقط.',
+                    'تطبيق مسبحة النور مجاني بالكامل، ويعمل بدون الحاجة إلى اتصال بالإنترنت. يحترم التطبيق خصوصيتك بشكل تام؛ حيث لا يجمع أو يرسل أو يشارك أي بيانات شخصية أو تسجيلات صوتية أو معلومات استخدام مع أي جهة خارجية، وتُحفظ جميع أعداد التسبيح والإعدادات محلياً على ذاكرة هاتفك فقط.',
               ),
             ],
           ),
